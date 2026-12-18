@@ -1,0 +1,5 @@
+[Unit]
+Description=Media check: apply schedule settings to the timers
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/media-check/media-check.py apply

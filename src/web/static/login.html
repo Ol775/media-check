@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1f2227">
+<script src="/theme.js"></script>
+<title>Sign in · Media check</title>
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<link rel="apple-touch-icon" href="/logo.png">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body class="loginbody">
+<main class="card login">
+  <img src="/logo.svg" alt="" width="52" height="52">
+  <h1>Media check</h1>
+  <form id="f" autocomplete="on">
+    <label for="pw">Password</label>
+    <input id="pw" name="password" type="password" autocomplete="current-password" autofocus required>
+    <button class="btn" type="submit">Sign in</button>
+    <p id="msg" class="note" role="alert" aria-live="polite"></p>
+  </form>
+</main>
+<script src="/login.js"></script>
+</body>
+</html>

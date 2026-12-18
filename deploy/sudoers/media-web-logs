@@ -1,0 +1,1 @@
+mcweb ALL=(root) NOPASSWD: /usr/bin/journalctl -u media-web.service -u media-requests.service -u media-scan.service -u media-scan-now.service -u media-initial-scan.service -u media-seerr.service -u media-replace.service -u media-report.service -u media-report-weekly.service -u media-schedule.service -u media-apply.service -n 5000 -o json --no-pager

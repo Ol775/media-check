@@ -1,0 +1,7 @@
+[Unit]
+Description=Weekly media report, Wednesday 12:00 London
+[Timer]
+OnCalendar=Wed *-*-* 12:00:00
+Persistent=true
+[Install]
+WantedBy=timers.target

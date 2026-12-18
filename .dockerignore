@@ -1,0 +1,11 @@
+.git
+.github
+docs
+tests
+scripts
+deploy
+packaging
+*.json
+!src/web/changelog.json
+__pycache__
+*.md

@@ -1,0 +1,119 @@
+Resources in use
+CIFS Session: 1
+Share (unique mount targets): 7
+SMB Request/Response Buffer: 1 Pool size: 5
+SMB Small Req/Resp Buffer: 1 Pool size: 30
+Operations (MIDs): 2
+
+2 session 14 share reconnects
+Total vfs operations: 947561 maximum at one time: 6
+
+Max requests in flight: 2041
+1) \\192.168.0.50\p
+SMBs: 107613 since 2026-12-17 22:38:46 UTC
+Bytes read: 420428335978  Bytes written: 0
+Open files: 0 total (local), 0 open on server
+TreeConnects: 87 total 0 failed
+TreeDisconnects: 0 total 0 failed
+Creates: 1875 total 0 failed
+Closes: 1871 total 1 failed
+Flushes: 0 total 0 failed
+Reads: 101254 total 0 failed
+Writes: 0 total 0 failed
+Locks: 0 total 0 failed
+IOCTLs: 0 total 0 failed
+QueryDirectories: 1759 total 0 failed
+ChangeNotifies: 0 total 0 failed
+QueryInfos: 850 total 0 failed
+SetInfos: 0 total 0 failed
+OplockBreaks: 1 sent 0 failed
+2) \\192.168.0.50\k
+SMBs: 704836 since 2026-12-17 22:38:46 UTC
+Bytes read: 2260159491773  Bytes written: 0
+Open files: 1 total (local), 1 open on server
+TreeConnects: 77 total 0 failed
+TreeDisconnects: 0 total 0 failed
+Creates: 3259 total 1 failed
+Closes: 3253 total 1 failed
+Flushes: 0 total 0 failed
+Reads: 694299 total 3 failed
+Writes: 0 total 0 failed
+Locks: 0 total 0 failed
+IOCTLs: 0 total 0 failed
+QueryDirectories: 2006 total 0 failed
+ChangeNotifies: 0 total 0 failed
+QueryInfos: 2014 total 0 failed
+SetInfos: 0 total 0 failed
+OplockBreaks: 2 sent 0 failed
+3) \\192.168.0.50\h
+SMBs: 265208 since 2026-12-17 22:38:46 UTC
+Bytes read: 1053164618639  Bytes written: 0
+Open files: 0 total (local), 0 open on server
+TreeConnects: 68 total 0 failed
+TreeDisconnects: 0 total 0 failed
+Creates: 2889 total 0 failed
+Closes: 2882 total 1 failed
+Flushes: 0 total 0 failed
+Reads: 254993 total 0 failed
+Writes: 0 total 0 failed
+Locks: 0 total 0 failed
+IOCTLs: 0 total 0 failed
+QueryDirectories: 3390 total 0 failed
+ChangeNotifies: 0 total 0 failed
+QueryInfos: 1050 total 0 failed
+SetInfos: 0 total 0 failed
+OplockBreaks: 1 sent 0 failed
+4) \\192.168.0.50\g
+SMBs: 260535 since 2026-12-17 22:38:45 UTC
+Bytes read: 1070583081871  Bytes written: 0
+Open files: 0 total (local), 0 open on server
+TreeConnects: 60 total 0 failed
+TreeDisconnects: 0 total 0 failed
+Creates: 1391 total 0 failed
+Closes: 1388 total 1 failed
+Flushes: 0 total 0 failed
+Reads: 255949 total 0 failed
+Writes: 0 total 0 failed
+Locks: 0 total 0 failed
+IOCTLs: 0 total 0 failed
+QueryDirectories: 1089 total 0 failed
+ChangeNotifies: 0 total 0 failed
+QueryInfos: 715 total 0 failed
+SetInfos: 0 total 0 failed
+OplockBreaks: 0 sent 0 failed
+5) \\192.168.0.50\f
+SMBs: 247998 since 2026-12-17 22:38:45 UTC
+Bytes read: 994745984544  Bytes written: 0
+Open files: 0 total (local), 0 open on server
+TreeConnects: 49 total 0 failed
+TreeDisconnects: 0 total 0 failed
+Creates: 2786 total 0 failed
+Closes: 2776 total 1 failed
+Flushes: 0 total 0 failed
+Reads: 237952 total 0 failed
+Writes: 0 total 0 failed
+Locks: 0 total 0 failed
+IOCTLs: 0 total 0 failed
+QueryDirectories: 3660 total 0 failed
+ChangeNotifies: 0 total 0 failed
+QueryInfos: 821 total 0 failed
+SetInfos: 0 total 0 failed
+OplockBreaks: 0 sent 0 failed
+6) \\192.168.0.50\d
+SMBs: 131098 since 2026-12-17 22:38:45 UTC
+Bytes read: 456329564707  Bytes written: 0
+Open files: 0 total (local), 0 open on server
+TreeConnects: 43 total 0 failed
+TreeDisconnects: 0 total 0 failed
+Creates: 6335 total 0 failed
+Closes: 6329 total 1 failed
+Flushes: 0 total 0 failed
+Reads: 110011 total 0 failed
+Writes: 0 total 0 failed
+Locks: 0 total 0 failed
+IOCTLs: 1 total 0 failed
+QueryDirectories: 4581 total 0 failed
+ChangeNotifies: 0 total 0 failed
+QueryInfos: 3833 total 0 failed
+SetInfos: 0 total 0 failed
+OplockBreaks: 5 sent 0 failed

@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.cloudflare/
+*.env
+*.log
+# local Cloudflare exports (tunnel and Access configs) and backups
+tunnel-*.json
+access-app-*.json
+*.bak*
+.dev/
+!tests/fixtures/web.env

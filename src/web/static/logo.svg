@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Media check logo">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b3038"/>
+      <stop offset="1" stop-color="#16191e"/>
+    </linearGradient>
+    <linearGradient id="tick" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#3aa8c4"/>
+      <stop offset="1" stop-color="#5fe0c8"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#tile)" stroke="#3a414b" stroke-width="4"/>
+  <g fill="#3a414b">
+    <rect x="54" y="92" width="26" height="36" rx="7"/><rect x="54" y="150" width="26" height="36" rx="7"/><rect x="54" y="208" width="26" height="36" rx="7"/>
+    <rect x="54" y="266" width="26" height="36" rx="7"/><rect x="54" y="324" width="26" height="36" rx="7"/><rect x="54" y="382" width="26" height="36" rx="7"/>
+    <rect x="432" y="92" width="26" height="36" rx="7"/><rect x="432" y="150" width="26" height="36" rx="7"/><rect x="432" y="208" width="26" height="36" rx="7"/>
+    <rect x="432" y="266" width="26" height="36" rx="7"/><rect x="432" y="324" width="26" height="36" rx="7"/><rect x="432" y="382" width="26" height="36" rx="7"/>
+  </g>
+  <path d="M168 150v212l180-106z" fill="none" stroke="#4a525e" stroke-width="14" stroke-linejoin="round"/>
+  <path d="M176 268l62 62 118-134" fill="none" stroke="url(#tick)" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

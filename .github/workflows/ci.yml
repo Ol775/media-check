@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Syntax
+        run: python3 -m py_compile src/media-check.py src/web/server.py src/web/runner.py src/web/auth.py scripts/dev.py scripts/smoke.py
+      - name: Front end syntax
+        run: node --check src/web/static/app.js
+      - name: Tests
+        run: ./scripts/test.sh
+
+  smoke:
+    # the dashboard started the way Docker and Homebrew start it (its own job runner, password sign-in), reading a real ffmpeg-made library
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Run it and check it
+        run: |
+          T=$(mktemp -d)
+          ./scripts/smoke-library.sh "$T/tv"
+          MC_STATE="$T/config" MC_CONF="$T/config" MC_ROOTS="tv=$T/tv" MC_PASSWORD=smoke-pw MC_RUNNER=embedded PORT=18080 MC_BIND=127.0.0.1 \
+            python3 src/web/server.py > "$T/server.log" 2>&1 &
+          sleep 3
+          python3 scripts/smoke.py http://127.0.0.1:18080 smoke-pw tv || { cat "$T/server.log"; exit 1; }
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image and smoke-test it
+        run: ./scripts/docker-smoke.sh

@@ -1,0 +1,5 @@
+# Let git normalise line endings; keep binaries untouched.
+* text=auto
+
+*.png binary
+*.db binary

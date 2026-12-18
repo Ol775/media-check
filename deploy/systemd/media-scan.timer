@@ -1,0 +1,7 @@
+[Unit]
+Description=Weekly media scan, Tuesday 00:00
+[Timer]
+OnCalendar=Tue *-*-* 00:00:00
+Persistent=true
+[Install]
+WantedBy=timers.target

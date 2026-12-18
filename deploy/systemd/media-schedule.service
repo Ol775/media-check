@@ -1,0 +1,6 @@
+[Unit]
+Description=Media check: start any scheduled drive/folder scans that are due
+[Service]
+Type=oneshot
+UMask=0002
+ExecStart=/usr/bin/python3 /opt/media-check/media-check.py schedule-tick

@@ -1,0 +1,15 @@
+[Unit]
+Description=Media check dashboard
+After=network-online.target
+[Service]
+User=mcweb
+Group=mcweb
+UMask=0002
+ExecStart=/usr/bin/python3 /opt/media-check/web/server.py
+Restart=on-failure
+ProtectSystem=strict
+ReadWritePaths=/var/lib/media-check
+ProtectHome=true
+PrivateTmp=true
+[Install]
+WantedBy=multi-user.target

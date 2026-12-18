@@ -1,0 +1,8 @@
+[Unit]
+Description=Email the media check report
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=oneshot
+UMask=0002
+ExecStart=/usr/bin/python3 /opt/media-check/media-check.py report

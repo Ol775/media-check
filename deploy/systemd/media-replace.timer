@@ -1,0 +1,7 @@
+[Unit]
+Description=Media check replace pass, every 10 minutes
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=10min
+[Install]
+WantedBy=timers.target

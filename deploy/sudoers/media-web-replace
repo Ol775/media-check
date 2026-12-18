@@ -1,0 +1,1 @@
+mcweb ALL=(root) NOPASSWD: /usr/bin/systemctl start --no-block media-replace.service

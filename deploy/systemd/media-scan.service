@@ -1,0 +1,10 @@
+[Unit]
+Description=Media integrity scan (new/changed files + rolling slice)
+After=remote-fs.target network-online.target
+Wants=network-online.target
+[Service]
+Type=oneshot
+Nice=15
+UMask=0002
+TimeoutStartSec=infinity
+ExecStart=/usr/bin/python3 /opt/media-check/media-check.py scan --weekly

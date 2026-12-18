@@ -1,0 +1,48 @@
+# Media check. Works with `docker compose up -d` and as a Portainer stack (Stacks > Add stack > paste this, set the variables below in "Environment variables").
+#
+# 1. Point MC_ROOTS at your libraries and mount them read-only (Media check never writes to them; deleting is done through Sonarr/Radarr).
+# 2. Sign in at http://<this machine>:8080 . If MC_PASSWORD is empty a password is generated and printed once in the container log.
+services:
+  media-check:
+    image: ghcr.io/ol775/media-check:latest
+    container_name: media-check
+    restart: unless-stopped
+    ports:
+      - "${MC_PORT:-8080}:8080"
+    environment:
+      TZ: ${TZ:-Europe/London}                      # schedules (weekly scan, report) run on this clock
+      # --- sign-in: password (default), proxy, cloudflare or none. See docs/operations.md.
+      MC_AUTH: ${MC_AUTH:-password}
+      MC_PASSWORD: ${MC_PASSWORD:-}
+      # MC_TRUSTED_PROXIES: 172.18.0.0/16           # proxy mode: where your reverse proxy connects from
+      # MC_PROXY_HEADER: Remote-User
+      # --- your libraries: label=folder inside the container, comma separated
+      MC_ROOTS: ${MC_ROOTS:-tv=/media/tv,movies=/media/movies}
+      # --- optional: replace damaged files through Sonarr / Radarr, and handle Seerr issues
+      SONARR_URL: ${SONARR_URL:-}
+      SONARR_KEY: ${SONARR_KEY:-}
+      RADARR_URL: ${RADARR_URL:-}
+      RADARR_KEY: ${RADARR_KEY:-}
+      SEERR_URL: ${SEERR_URL:-}
+      SEERR_KEY: ${SEERR_KEY:-}
+      # If Sonarr/Radarr see your folders under other names, map them: what-they-call-it=where-it-is-here
+      MC_PATH_MAP: ${MC_PATH_MAP:-}
+      # --- optional: the weekly report by email (SMTP). Leave SMTP_HOST empty to skip.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_TO: ${SMTP_TO:-}
+      # --- optional: the addresses the "Open in ..." buttons use (the ones you browse to)
+      MC_LINK_JELLYFIN: ${MC_LINK_JELLYFIN:-}
+      MC_LINK_SEERR: ${MC_LINK_SEERR:-}
+      MC_LINK_SONARR: ${MC_LINK_SONARR:-}
+      MC_LINK_RADARR: ${MC_LINK_RADARR:-}
+    volumes:
+      - media-check-config:/config                  # database, backups, reports, settings
+      - /path/to/tv:/media/tv:ro                    # <- change these two to your real folders
+      - /path/to/movies:/media/movies:ro
+
+volumes:
+  media-check-config:

@@ -1,0 +1,1 @@
+mcweb ALL=(root) NOPASSWD: /usr/bin/systemctl start --no-block media-apply.service, /usr/bin/python3 /opt/media-check/media-check.py test sonarr, /usr/bin/python3 /opt/media-check/media-check.py test radarr, /usr/bin/python3 /opt/media-check/media-check.py test seerr

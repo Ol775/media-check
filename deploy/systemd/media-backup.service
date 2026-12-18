@@ -1,0 +1,9 @@
+[Unit]
+Description=Media check: daily database backup
+
+[Service]
+Type=oneshot
+Nice=10
+UMask=0002
+TimeoutStartSec=10min
+ExecStart=/usr/bin/python3 /opt/media-check/media-check.py backup
