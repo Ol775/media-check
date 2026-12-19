@@ -2,7 +2,7 @@ import importlib.util, os, sqlite3, tempfile, time
 tmp = tempfile.mkdtemp(); os.environ["MC_DB"] = tmp + "/s.db"
 sp = importlib.util.spec_from_file_location("mc", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "media-check.py")); mc = importlib.util.module_from_spec(sp); sp.loader.exec_module(mc)
 mc.BACKUPS = tmp + "/backups"; mc.BACKUP_KEEP = 3
-c = mc.db(); c.execute("INSERT INTO files VALUES('/mnt/d/a.mkv',1,1,1,1,'OK','',60)"); mc.setmeta(c, "settings", {"tiny_mb": 7}); c.commit()
+c = mc.db(); c.execute("INSERT INTO files(path,size,mtime,first_seen,checked,status,detail,duration) VALUES('/mnt/d/a.mkv',1,1,1,1,'OK','',60)"); mc.setmeta(c, "settings", {"tiny_mb": 7}); c.commit()
 assert c.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
 # create: a real, checked copy that holds the data; temp files never listed
 n1 = mc.backup_create("manual"); assert [b["name"] for b in mc.backup_list()] == [n1] and mc.backup_list()[0]["kind"] == "manual"

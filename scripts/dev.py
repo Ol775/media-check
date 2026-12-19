@@ -33,7 +33,8 @@ def seed():
     bad = {3: ("ZERO", "empty file"), 11: ("TINY", "2.7 MB, far smaller than its siblings"), 25: ("ERROR", "Matroska: Element ends beyond its parent, the download was cut short"), 40: ("ERROR", "Invalid data found when processing input")}
     for i, (p, size, dur) in enumerate(rows):
         st, det = bad.get(i, ("OK", "") if i % 5 else ("PENDING", ""))
-        c.execute("INSERT OR REPLACE INTO files VALUES(?,?,?,?,?,?,?,?)", (p, 0 if st == "ZERO" else size if st != "TINY" else 2 * 10**6, int(now - 10**6), now - 5 * 10**5, now - rnd.randint(300, 80000) if st != "PENDING" else None, st, det, dur if st == "OK" else None))
+        c.execute("INSERT OR REPLACE INTO files(path,size,mtime,first_seen,checked,status,detail,duration,damage) VALUES(?,?,?,?,?,?,?,?,?)", (p, 0 if st == "ZERO" else size if st != "TINY" else 2 * 10**6, int(now - 10**6), now - 5 * 10**5, now - rnd.randint(300, 80000) if st != "PENDING" else None, st, det, dur if st == "OK" else None,
+                  json.dumps(rnd.choice([{"n": 1, "first": 1900, "reach": 1900, "dur": 7300, "cut": True, "sev": "severe"}, {"n": 1, "first": 7180, "reach": 7180, "dur": 7300, "cut": True, "sev": "minor"}, {"n": 14, "first": 3700, "reach": 7300, "dur": 7300, "cut": False, "sev": "partial"}])) if st == "ERROR" else None))
     first = rows[0][0]
     for k, v in {"seerr_status": {"last_sync": now, "live": False, "ok": True, "error": "", "public_url": "https://seerr.example.com"}, "sonarr_slugs": {"1001": "harbour-lights"},
                  "last_scan": {"start": now - 7200, "end": now - 3600, "read": 180, "queued": 180, "bytes": 3 * 10**11, "deadline_hit": False, "kind": "weekly"}}.items():

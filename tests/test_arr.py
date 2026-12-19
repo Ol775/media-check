@@ -25,7 +25,7 @@ mc.aapi = fake
 mc.sapi = lambda cfg, m, p, b=None: seerr.append((m, p, b)) or {}
 mc.shutil.disk_usage = lambda p: types.SimpleNamespace(free=500e9)
 c = mc.db(); now = time.time()
-def add(p, st="ERROR", d="File ended prematurely", mt=1, ck=None): c.execute("INSERT OR REPLACE INTO files VALUES(?,?,?,?,?,?,?,NULL)", (p, 2_000_000, mt, now, ck if ck is not None else now - 7200, st, d)); c.commit()
+def add(p, st="ERROR", d="File ended prematurely", mt=1, ck=None): c.execute("INSERT OR REPLACE INTO files(path,size,mtime,first_seen,checked,status,detail,duration) VALUES(?,?,?,?,?,?,?,NULL)", (p, 2_000_000, mt, now, ck if ck is not None else now - 7200, st, d)); c.commit()
 def rep(): return c.execute("SELECT how,blocklisted,result FROM replacements ORDER BY id").fetchall()
 # 1. first replacement: delete + search, no blocklist
 add(TV); assert mc.replace_file(c, mc.arr_cfg(), TV, "button") == "Dexter: Original Sin S01E03"

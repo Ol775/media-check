@@ -5,11 +5,11 @@ scan:   inventory the read-only SMB mounts, flag 0-byte / tiny files for free, t
         (ffprobe + `ffmpeg -c copy` to null) every new/changed file and a rolling slice of the rest.
 report: CSV of every problem + summary, emailed through the media-check-mailer Worker.
 """
-import argparse, contextlib, csv, fcntl, glob, hashlib, io, itertools, json, os, re, shutil, sqlite3, subprocess, sys, time, urllib.request
+import argparse, contextlib, csv, fcntl, glob, hashlib, io, itertools, json, os, re, shutil, sqlite3, subprocess, sys, threading, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 
-VERSION = "1.1.1"
+VERSION = "1.1.2"
 CONF = os.environ.get("MC_CONF", "/opt/media-check")             # where the .env files live (a VM: /opt/media-check; Docker: /config)
 DB = os.environ.get("MC_DB") or os.path.join(os.environ.get("MC_STATE", "/var/lib/media-check"), "state.db")
 STATE = os.path.dirname(DB)
@@ -149,6 +149,10 @@ def db():
             c.execute("ALTER TABLE replacements ADD COLUMN " + col)
         except sqlite3.OperationalError:
             pass
+    try:
+        c.execute("ALTER TABLE files ADD COLUMN damage TEXT")     # how bad a damaged file is: JSON from damage_of()
+    except sqlite3.OperationalError:
+        pass
     load_conf(c)
     return c
 
@@ -251,7 +255,7 @@ def inventory(c, roots, partial=False, stats=None):
                     continue
                 status, detail = ("ZERO", "0 bytes") if st.st_size == 0 else \
                     ("TINY", f"only {st.st_size} bytes") if st.st_size < TINY else ("PENDING", "")
-                c.execute("INSERT OR REPLACE INTO files VALUES(?,?,?,?,?,?,?,NULL)",
+                c.execute("INSERT OR REPLACE INTO files(path,size,mtime,first_seen,checked,status,detail,duration) VALUES(?,?,?,?,?,?,?,NULL)",
                           (p, st.st_size, int(st.st_mtime), now, now if status != "PENDING" else None, status, detail))
                 if p in known:
                     stats["changed"] += 1
@@ -271,9 +275,9 @@ def inventory(c, roots, partial=False, stats=None):
     for p in list(known):
         if p not in seen and p.startswith(keep):
             new = fresh.pop((os.path.basename(p),) + known[p], None)
-            old = c.execute("SELECT checked,status,detail,duration FROM files WHERE path=?", (p,)).fetchone() if new else None
+            old = c.execute("SELECT checked,status,detail,duration,damage FROM files WHERE path=?", (p,)).fetchone() if new else None
             if old and old[1] != "PENDING":                 # moved, and already read: the result goes with it
-                c.execute("UPDATE files SET checked=?,status=?,detail=?,duration=? WHERE path=?", (*old, new))
+                c.execute("UPDATE files SET checked=?,status=?,detail=?,duration=?,damage=? WHERE path=?", (*old, new))
                 stats["moved"] += 1
                 stats["added"] -= 1
             else:
@@ -289,31 +293,87 @@ def inventory(c, roots, partial=False, stats=None):
 PROG = os.path.join(os.path.dirname(DB), "progress")   # live per-file progress written by ffmpeg, read by the dashboard
 
 
+def _pos(pf):
+    """Seconds into the file ffmpeg has read, from its progress file (0 until the first update)."""
+    try:
+        with open(pf, "rb") as f:
+            f.seek(0, 2); f.seek(max(0, f.tell() - 4096))
+            m = re.findall(rb"out_time_us=(-?\d+)", f.read())
+        return max(int(m[-1]), 0) / 1e6 if m else 0.0
+    except OSError:
+        return 0.0
+
+
+def _at(line, now, size, dur):
+    """Seconds in for one error. ffmpeg often names the byte offset (at pos N / Element at 0xN), which beats the progress file's last tick."""
+    m = re.search(r"at pos (\d+)", line) or re.search(r"[Ee]lement at 0x([0-9a-f]+)", line)
+    if m and size and dur:
+        off = int(m.group(1), 16 if "0x" in m.group(0) else 10)
+        return min(off / size, 1) * dur
+    return now
+
+
+def _ffmpeg(path, pf):
+    """Full container+stream read, no decode. -> (exit code, [(message, seconds in when it appeared)], seconds read in all)."""
+    p = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-progress", pf, "-stats_period", "0.2", "-i", path, "-map", "0:v", "-map", "0:a?",
+                          "-c", "copy", "-f", "null", "-"], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, encoding="utf-8", errors="replace")
+    lines = []
+    def pump():
+        for l in p.stderr:
+            if l.strip():
+                lines.append((l.strip(), _pos(pf)))
+    t = threading.Thread(target=pump, daemon=True)
+    t.start()
+    try:
+        p.wait(timeout=FILE_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        p.kill(); p.wait()
+        raise
+    t.join(10)
+    return p.returncode, lines, _pos(pf)
+
+
+def damage_of(errs, rc, dur, reach):
+    """How bad a read that failed was. errs = [(message, seconds in)]. -> dict: n errors, first = seconds it plays clean until,
+    cut = the file just stops short, sev = minor (plays nearly all the way), partial or severe."""
+    n = 0
+    for l, _ in errs:
+        m = re.match(r"Last message repeated (\d+) times", l)
+        n += int(m.group(1)) if m else 1
+    cut = any("ended prematurely" in l for l, _ in errs)
+    first = errs[0][1] if errs else reach
+    clean = min(first, dur) / dur if dur else 0
+    sev = "minor" if clean >= .98 else "partial" if clean >= .5 else "severe"
+    if n >= 50 and sev == "minor":
+        sev = "partial"                  # nearly all of it plays clean, but it is riddled with errors
+    return {"n": max(n, 1), "first": round(first), "reach": round(reach), "dur": round(dur or 0), "cut": cut, "sev": sev}
+
+
 def read_check(path):
-    """-> (status, detail, duration). Full container+stream read, no decode."""
+    """-> (status, detail, duration, damage). Full container+stream read, no decode. damage is a JSON string for ERROR, else None."""
     try:
         pr = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration:stream=codec_type",
                              "-of", "json", path], capture_output=True, text=True, timeout=300)
         j = json.loads(pr.stdout or "{}")
         dur = float(j["format"]["duration"])
         if "video" not in [s.get("codec_type") for s in j.get("streams", [])]:
-            return "ERROR", "no video stream", dur
+            return "ERROR", "no video stream", dur, None
         os.makedirs(PROG, exist_ok=True)
         pf = os.path.join(PROG, f"{hashlib.md5(path.encode()).hexdigest()[:12]}-{int(dur)}.txt")   # the duration rides in the name
         try:
-            fr = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-progress", pf, "-stats_period", "5", "-i", path, "-map", "0:v", "-map", "0:a?",
-                                 "-c", "copy", "-f", "null", "-"], capture_output=True, text=True, timeout=FILE_TIMEOUT)
+            rc, lines, reach = _ffmpeg(path, pf)
         finally:
             try: os.unlink(pf)
             except OSError: pass
-        errs = [l for l in fr.stderr.splitlines() if l.strip() and BENIGN not in l]
-        if fr.returncode or errs:
-            return "ERROR", ("; ".join(errs[:3]) or f"ffmpeg exit {fr.returncode}")[:300], dur
-        return "OK", "", dur
+        size = os.path.getsize(path)
+        errs = [(l, _at(l, at, size, dur)) for l, at in lines if BENIGN not in l]
+        if rc or errs:
+            return "ERROR", ("; ".join(l for l, _ in errs[:3]) or f"ffmpeg exit {rc}")[:300], dur, json.dumps(damage_of(errs, rc, dur, reach))
+        return "OK", "", dur, None
     except subprocess.TimeoutExpired:
-        return "ERROR", "read timed out", None
+        return "ERROR", "read timed out", None, None
     except (KeyError, ValueError, OSError) as e:
-        return "ERROR", f"unreadable: {e}"[:300], None
+        return "ERROR", f"unreadable: {e}"[:300], None, None
 
 
 def check(path, deadline):
@@ -338,8 +398,9 @@ def read_many(c, todo, deadline=None, progress=None):
             res = fut.result()
             if not res:
                 continue
-            p, (status, detail, dur) = res
-            c.execute("UPDATE files SET status=?,detail=?,duration=?,checked=? WHERE path=?", (status, detail, dur, time.time(), p))
+            p, r = res
+            status, detail, dur = r[:3]
+            c.execute("UPDATE files SET status=?,detail=?,duration=?,damage=?,checked=? WHERE path=?", (status, detail, dur, r[3] if len(r) > 3 else None, time.time(), p))
             if status != "OK":
                 print(f"file {status}: {p}: {detail}", flush=True)
             nbytes += c.execute("SELECT size FROM files WHERE path=?", (p,)).fetchone()[0] or 0
@@ -402,7 +463,7 @@ def targeted(c, root, force):
     started, frag = time.time(), under(root)
     if force:                            # re-read even what is already verified; empty/tiny files are re-judged by size
         c.execute(f"DELETE FROM files WHERE status IN('ZERO','TINY') AND {frag[0]}", frag[1])
-        c.execute(f"UPDATE files SET status='PENDING',checked=NULL,detail='' WHERE status IN('OK','ERROR') AND {frag[0]}", frag[1])
+        c.execute(f"UPDATE files SET status='PENDING',checked=NULL,detail='',damage=NULL WHERE status IN('OK','ERROR') AND {frag[0]}", frag[1])
         c.commit()
     inventory(c, [root], partial=True)
     todo = [p for (p,) in c.execute(f"SELECT path FROM files WHERE status='PENDING' AND {frag[0]}", frag[1])]
@@ -1011,6 +1072,28 @@ def plain_problem(st, d=""):
     return "part of the file is damaged", True
 
 
+def span_text(sec):
+    """Seconds -> 'about 45 minutes' / 'about 2 h 20 min', for people."""
+    m = max(round(sec / 60), 0)
+    return "under a minute" if m < 1 else f"{m} minutes" if m < 60 else f"{m // 60} h {m % 60:02d} min"
+
+
+def playable_note(c, path):
+    """One plain sentence on how much of a damaged file should still play, or '' when it wasn't measured."""
+    r = c.execute("SELECT damage FROM files WHERE path=?", (path,)).fetchone()
+    try:
+        d = json.loads(r[0]) if r and r[0] else None
+    except ValueError:
+        d = None
+    if not d or not d.get("dur"):
+        return ""
+    if d["cut"]:
+        return f"As far as we can tell, the first {span_text(d['first'])} of its {span_text(d['dur'])} should play before it stops. "
+    if d["sev"] == "minor":
+        return "Nearly all of it should play fine, with a rough patch close to the end. "
+    return f"As far as we can tell, it should play normally for the first {span_text(d['first'])} of {span_text(d['dur'])}, then may glitch or stop. "
+
+
 NEXT_STEPS = "A replacement copy needs to be downloaded, and this issue will stay open until a good copy is in place."
 
 
@@ -1022,14 +1105,14 @@ def say_fine(res):
             "If it keeps happening, tell us here what you were watching on and what went wrong (buffering, no sound, wrong subtitles and so on).")
 
 
-def say_problem(bad, total):
+def say_problem(bad, total, note=""):
     if len(bad) == 1 and total == 1:
         why, sure = plain_problem(bad[0][1], bad[0][2])
         what = nice_name(bad[0][0])
         if not sure:
             return (f"Thanks for letting us know! We tried to check {what}, but {why}. That doesn't necessarily mean anything is wrong with it. "
                     "Please try it again a little later, and tell us here if it still doesn't work.")
-        return f"Thanks for letting us know! We've just checked {what} and found a real problem: {why}. That is very likely what you ran into. {NEXT_STEPS}"
+        return f"Thanks for letting us know! We've just checked {what} and found a real problem: {why}. That is very likely what you ran into. {note}{NEXT_STEPS}"
     lines = [f"- {short_name(p)}: {plain_problem(st, d)[0]}" for p, st, d, *_ in bad[:5]] + ([f"- and {len(bad) - 5} more"] if len(bad) > 5 else [])
     return (f"Thanks for letting us know! We've just checked {total} files for {title_of(bad[0][0])} and {len(bad)} of them have a problem:\n" + "\n".join(lines) + f"\n\n{NEXT_STEPS}")
 
@@ -1039,9 +1122,9 @@ def say_missing():
             "Please try again a little later, and tell us here if it's still missing.")
 
 
-def say_opened(p, st, d, n):
+def say_opened(p, st, d, n, note=""):
     return (f"While checking the library we noticed a problem with {nice_name(p)}: {plain_problem(st, d)[0]}. "
-            "It may not play properly, or at all, until a fresh copy is downloaded." + (f" {n} files for this title are affected." if n > 1 else "") +
+            "It may not play properly, or at all, until a fresh copy is downloaded. " + note.strip() + (f" {n} files for this title are affected." if n > 1 else "") +
             " There's nothing you need to do. This issue will stay open until a good copy is in place.")
 
 
@@ -1187,7 +1270,7 @@ def _seerr_sync(dry):
                 c.execute("INSERT OR IGNORE INTO seerr_seen VALUES(?,?,?)", (i["id"], time.time(), "file not found on disk" + ("" if live and comment_on else " (not posted)")))
                 continue
             qs = ",".join("?" * len(paths))
-            c.execute(f"UPDATE files SET status='PENDING',checked=NULL,detail='' WHERE path IN({qs}) AND status NOT IN('ZERO','TINY')", paths)
+            c.execute(f"UPDATE files SET status='PENDING',checked=NULL,detail='',damage=NULL WHERE path IN({qs}) AND status NOT IN('ZERO','TINY')", paths)
             c.commit()
             read_many(c, [p for (p,) in c.execute(f"SELECT path FROM files WHERE status='PENDING' AND path IN({qs})", paths)])
             res = c.execute(f"SELECT path,status,detail,size,duration FROM files WHERE path IN({qs})", paths).fetchall()
@@ -1195,7 +1278,7 @@ def _seerr_sync(dry):
             for r in bad:
                 c.execute("INSERT OR IGNORE INTO seerr_links VALUES(?,?,?,?)", (r[0], i["id"], time.time(), "reported"))
             if bad:
-                msg = say_problem(bad, len(res))
+                msg = say_problem(bad, len(res), playable_note(c, bad[0][0]) if len(bad) == 1 and len(res) == 1 else "")
             else:
                 msg = say_fine(res)
             if live and comment_on:
@@ -1238,7 +1321,7 @@ def _seerr_sync(dry):
             if not auto_open or made >= 10:
                 continue                 # pace: the rest go out on the next run
             entry["done"] = True
-            msg = say_opened(p, st, d, len(items))
+            msg = say_opened(p, st, d, len(items), playable_note(c, p))
             if live:
                 body = {"issueType": 1, "message": msg, "mediaId": mid}
                 if by_id[mid]["mediaType"] == "tv":
@@ -1266,7 +1349,7 @@ def fmt_t(ts):
 
 def report(send):
     c = db()
-    rows = c.execute("SELECT status,path,size,duration,first_seen,checked,detail FROM files WHERE status NOT IN('OK','PENDING') "
+    rows = c.execute("SELECT status,path,size,duration,first_seen,checked,detail,damage FROM files WHERE status NOT IN('OK','PENDING') "
                      "ORDER BY status,path").fetchall()
     bad = getmeta(c, "bad_roots", [])
     counts = dict(c.execute("SELECT status,COUNT(*) FROM files GROUP BY status").fetchall())
@@ -1278,9 +1361,11 @@ def report(send):
     ls = getmeta(c, "last_scan")
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["status", "drive", "path", "size_bytes", "duration_s", "first_seen", "last_checked", "detail", "new_this_week"])
-    for st, p, size, dur, fs, ck, det in rows:
-        w.writerow([st, drive_of(p).upper(), rel(p), size, round(dur) if dur else "", fmt_t(fs), fmt_t(ck), det, "yes" if p in new else ""])
+    w.writerow(["status", "drive", "path", "size_bytes", "duration_s", "first_seen", "last_checked", "detail", "new_this_week", "severity", "plays_clean_until", "error_count"])
+    for st, p, size, dur, fs, ck, det, dmg in rows:
+        d = json.loads(dmg) if dmg else {}
+        w.writerow([st, drive_of(p).upper(), rel(p), size, round(dur) if dur else "", fmt_t(fs), fmt_t(ck), det, "yes" if p in new else "",
+                    d.get("sev", "severe" if st in ("ZERO", "TINY") else ""), f"{d['first'] // 60}:{d['first'] % 60:02d}" if d else "", d.get("n", "")])
     for r in bad:
         w.writerow(["DRIVE_UNREACHABLE", label_of(r).upper(), r, "", "", "", "", "share unreadable or empty, its files were not checked", "yes"])
     n = len(rows) + len(bad)

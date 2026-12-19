@@ -319,7 +319,7 @@ def titles():
 
 def title_files(path):
     path = valid_root(path)
-    return q("SELECT path,size,status,duration,detail,checked FROM files WHERE substr(path,1,?)=? ORDER BY path", (len(path) + 1, path + "/"))
+    return q("SELECT path,size,status,duration,detail,checked,damage FROM files WHERE substr(path,1,?)=? ORDER BY path", (len(path) + 1, path + "/"))
 
 
 def overview():
@@ -355,7 +355,7 @@ def problems(qs):
     w = " AND ".join(where)
     off = max(int(qs.get("offset", ["0"])[0] or 0), 0)
     return {"total": q(f"SELECT COUNT(*) n FROM files WHERE {w}", args)[0]["n"],
-            "rows": q(f"SELECT path,status,size,duration,first_seen,checked,detail FROM files WHERE {w} ORDER BY status,path LIMIT 100 OFFSET ?", args + [off])}
+            "rows": q(f"SELECT path,status,size,duration,first_seen,checked,detail,damage FROM files WHERE {w} ORDER BY status,path LIMIT 100 OFFSET ?", args + [off])}
 
 
 def reports():

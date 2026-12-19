@@ -2,6 +2,13 @@
 
 What changed in each version, newest first. The Updates page shows the same list (from `src/web/changelog.json`).
 
+## 1.1.2: How damaged is it, plus fixes (2026-12-19)
+
+- Damaged files now say how damaged: how far in they play clean, how many errors there were, and a Minor / Partial / Severe label (Problems page, file drawer, title page, report CSV and Seerr comments). Files already marked damaged show it once they're read again
+- Re-reading a file clears its old damage measure; a file moved between drives keeps its result
+- Overview: the Read speed tile shows the live rate for any running scan (folder and drive scans too), not just the full scan
+- Phone layout: the bottom bar scrolls with room for every label and centres the open page, nothing hides behind it, the Storage table fits, and the header buttons are labelled
+
 ## 1.1.1: Maintenance (2026-12-19)
 
 - Updated the build tooling (GitHub Actions) used to publish the Docker image and run tests; no change to how Media check behaves

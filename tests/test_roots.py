@@ -18,7 +18,7 @@ for bad in (tmp, tv + "/../..", "/etc", mv + "x", "tv", tv + "/a\x00b"):
 assert mc.host_path("/tv/Show (2020) {tvdb-5}/x.mkv") == tv + "/Show (2020) {tvdb-5}/x.mkv" and mc.host_path("/movies/F/f.mkv") == mv + "/F/f.mkv" and mc.host_path("/other/x") == "/other/x"
 # the database groups by label through drive()
 c = mc.db(); now = time.time()
-for p, st in ((S, "OK"), (M, "ERROR")): c.execute("INSERT INTO files VALUES(?,?,?,?,?,?,?,?)", (p, 5_000_000, 1, now, now, st, "", None))
+for p, st in ((S, "OK"), (M, "ERROR")): c.execute("INSERT INTO files(path,size,mtime,first_seen,checked,status,detail,duration) VALUES(?,?,?,?,?,?,?,?)", (p, 5_000_000, 1, now, now, st, "", None))
 c.commit()
 assert dict(c.execute("SELECT drive(path),COUNT(*) FROM files GROUP BY 1").fetchall()) == {"tv": 1, "movies": 1}
 # a title folder is found wherever it sits under a root: root/<title>, root/Plex/<library>/<title>

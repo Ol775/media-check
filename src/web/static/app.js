@@ -22,6 +22,12 @@ const HINT = {
 const LBL = { OK: "Verified", PENDING: "Unread", ZERO: "Empty", TINY: "Too small", ERROR: "Damaged" };
 const CLS = { OK: "ok", PENDING: "info", ZERO: "bad", ERROR: "bad", TINY: "warn" };
 const status = s => `<span class="badge ${CLS[s] || "mute"}">${esc(LBL[s] || s)}</span>`;
+/* how bad a damaged file is: r.damage is the scanner's JSON ({n errors, first = seconds it plays clean until, dur, cut, sev}) */
+const dmg = r => { try { return r && r.damage ? JSON.parse(r.damage) : null; } catch { return null; } };
+const SEV = { minor: ["Minor", "warn"], partial: ["Partial", "warn"], severe: ["Severe", "bad"] };
+const sevBadge = r => { const d = dmg(r), s = d && SEV[d.sev]; return s ? ` <span class="badge ${s[1]}" title="${esc(dmgLine(d))}">${s[0]}</span>` : ""; };
+const clock2 = s => { s = Math.round(s); return (s >= 3600 ? Math.floor(s / 3600) + ":" + String(Math.floor(s % 3600 / 60)).padStart(2, "0") : Math.floor(s / 60)) + ":" + String(s % 60).padStart(2, "0"); };
+const dmgLine = d => `${d.cut ? "Plays to" : "Clean to"} ${clock2(d.first)} of ${clock2(d.dur)} (${d.dur ? Math.round(Math.min(d.first / d.dur, 1) * 100) : 0}%)${d.cut ? ", then stops" : ""} · ${d.n} error${d.n === 1 ? "" : "s"}`;
 const sbar = (ok, pending, bad, total) => { const w = v => total ? v / total * 100 : 0, o = w(ok), p = w(pending), b = w(bad); return `<svg class="sbar" viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label="${ok} verified, ${pending} unread, ${bad} problems"><rect class="o" x="0" width="${o}" height="6"/><rect class="p" x="${o}" width="${p}" height="6"/><rect class="b" x="${o + p}" width="${b}" height="6"/></svg>`; };
 const tname = p => p.split("/").pop().replace(/\s*\{(?:tmdb|tvdb)-\d+\}/, "");
 
@@ -157,7 +163,7 @@ const checkedPct = (files, pending) => files ? Math.floor((files - pending) / fi
 function drawOverview(o) {
   if ($("#view").dataset.v !== "overview") return;
   const t = o.totals, done = t.bytes ? (1 - t.pending_bytes / t.bytes) * 100 : 100;
-  const ls = o.last_scan, run = o.running.length;
+  OV = o; const ls = o.last_scan, run = o.running.length;
   const say = t.problems ? [`${nf.format(t.problems)} ${t.problems === 1 ? "file needs" : "files need"} attention.`, "bad"] : t.pending ? ["No problems found so far.", ""] : ["Every file checked is fine.", "ok"];
   const rows = (attn?.rows || []).slice(0, 8);
   $("#view").innerHTML = `
@@ -166,7 +172,7 @@ function drawOverview(o) {
     <div class="card kpi ok"><span>Verified OK</span><b>${nf.format(t.ok)}</b><small>${t.files ? (t.ok / t.files * 100).toFixed(1) : 0}% of files</small></div>
     <div class="card kpi ${t.problems ? "bad" : ""}"><span>Problems</span><b>${nf.format(t.problems)}</b><small><a href="#/problems">${t.problems ? "view list" : "none found"}</a></small></div>
     <div class="card kpi"><span>Not yet read</span><b>${nf.format(t.pending)}</b><small>${bytes(t.pending_bytes)} remaining</small></div>
-    <div class="card kpi"><span>Read speed</span><b>${run ? (o.rate_bps / 1e6).toFixed(0) + " MB/s" : "idle"}</b><small>${o.eta_s ? "ETA " + dur(o.eta_s) : run ? "estimating…" : "—"}</small></div>
+    <div class="card kpi"><span>Read speed</span><b id="rdBig">…</b><small id="rdSub"></small></div>
   </div>
   <div class="card" id="sysCard"></div>
   <div class="card" id="stoCard"></div>
@@ -207,14 +213,14 @@ function openDrawer(r, from) {
   drawerFrom = from; drawerRow = r;
   const d = $("#drawer"), parts = rel(r.path).split("/"), base = parts.pop();
   d.innerHTML = `<button class="btn sm x" type="button" id="dClose" aria-label="Close">Close <kbd>Esc</kbd></button>
-    <h2 id="dTitle">${esc(base)}</h2>${status(r.status)}
+    <h2 id="dTitle">${esc(base)}</h2>${status(r.status)}${sevBadge(r)}
     <div class="fullpath">${esc(r.path)}</div>
     <div class="dact"><button class="btn sm" type="button" id="dCopy">Copy path</button><span id="dLinks" class="dlinks"></span><button class="btn sm" type="button" id="dRe">Re-check</button>${last?.arr && ["ZERO", "TINY", "ERROR"].includes(r.status) ? '<button class="btn sm" type="button" id="dRep"><span>Replace via Sonarr/Radarr</span></button>' : ""}</div>
     ${last?.arr && ["ZERO", "TINY", "ERROR"].includes(r.status) ? '<p class="note">Replace deletes this file through Sonarr or Radarr and searches for a new copy.</p>' : ""}
     <p class="hint">${esc(HINT[r.status] || "")}</p>
     <dl class="dl"><dt>Drive</dt><dd class="mono">${esc(drive(r.path))}</dd><dt>Folder</dt><dd>${esc(parts.join(" / "))}</dd><dt>Size</dt><dd class="mono">${bytes(r.size)}</dd>
     <dt>Length</dt><dd class="mono">${r.duration ? dur(r.duration) : "–"}</dd><dt>First seen</dt><dd>${clock(r.first_seen)}</dd><dt>Last checked</dt><dd>${clock(r.checked)} (${ago(r.checked)})</dd>
-    <dt>Detail</dt><dd class="mono">${esc(r.detail || "–")}</dd></dl>`;
+    ${dmg(r) ? `<dt>How bad</dt><dd>${esc(dmgLine(dmg(r)))}</dd>` : ""}<dt>Detail</dt><dd class="mono">${esc(r.detail || "–")}</dd></dl>`;
   d.hidden = false; $("#scrim").hidden = false; $("#dClose").focus();
   mediaButtons(r.path).then(h => { if (drawerRow === r && $("#dLinks")) $("#dLinks").innerHTML = h; });
   $("#dClose").onclick = closeDrawer; $("#scrim").onclick = closeDrawer;
@@ -244,7 +250,7 @@ async function drawProblems() {
     <span class="note ml-auto"><kbd>J</kbd><kbd>K</kbd> move · <kbd>Enter</kbd> details · <kbd>R</kbd> re-check · <a href="#" id="csv">export view</a></span>
   </div>
   <div class="card flush"><table><thead><tr><th>Status</th><th>Drive</th><th>File</th><th class="num hide-s">Size</th><th class="num hide-s">Length</th><th class="hide-s">Checked</th><th class="hide-s">Detail</th><th></th></tr></thead><tbody>
-  ${prow.map((r, i) => `<tr class="clickable" data-i="${i}" ${i === psel ? 'aria-selected="true"' : ""}><td>${status(r.status)}</td><td class="mono">${esc(drive(r.path))}</td><td>${fileCell(r.path)}</td><td class="num hide-s">${bytes(r.size)}</td><td class="num hide-s">${r.duration ? dur(r.duration) : "–"}</td><td class="nowrap hide-s">${ago(r.checked)}</td><td class="det hide-s">${esc((r.detail || "").slice(0, 140))}</td><td class="hide-s"><button class="btn sm" data-re="${i}" type="button">Re-check</button></td></tr>`).join("") || `<tr><td colspan="8" class="empty">No problems match. ${d.total ? "" : "Nothing flagged."}</td></tr>`}
+  ${prow.map((r, i) => `<tr class="clickable" data-i="${i}" ${i === psel ? 'aria-selected="true"' : ""}><td>${status(r.status)}${sevBadge(r)}</td><td class="mono">${esc(drive(r.path))}</td><td>${fileCell(r.path)}</td><td class="num hide-s">${bytes(r.size)}</td><td class="num hide-s">${r.duration ? dur(r.duration) : "–"}</td><td class="nowrap hide-s">${ago(r.checked)}</td><td class="det hide-s">${esc((r.detail || "").slice(0, 140))}</td><td class="hide-s"><button class="btn sm" data-re="${i}" type="button">Re-check</button></td></tr>`).join("") || `<tr><td colspan="8" class="empty">No problems match. ${d.total ? "" : "Nothing flagged."}</td></tr>`}
   </tbody></table></div>
   <div class="pager"><span class="mono">${nf.format(d.total)} files</span><button class="btn sm" id="prev" ${page <= 1 ? "disabled" : ""}>Prev</button><span class="mono">Page ${page} of ${pages}</span><button class="btn sm" id="next" ${page >= pages ? "disabled" : ""}>Next</button></div>`;
   v.querySelectorAll(".fchip").forEach(b => b.onclick = () => { pf.status = b.dataset.st; pf.offset = 0; drawProblems(); });
@@ -257,7 +263,7 @@ async function drawProblems() {
   $("#csv").onclick = e => {
     e.preventDefault();
     const q = c => '"' + String(c ?? "").replace(/"/g, '""') + '"';
-    const csv = "status,path,size_bytes,duration_s,detail\n" + prow.map(r => [r.status, rel(r.path), r.size, r.duration ? Math.round(r.duration) : "", r.detail].map(q).join(",")).join("\n");
+    const csv = "status,path,size_bytes,duration_s,detail,severity,plays_clean_until,error_count\n" + prow.map(r => { const d = dmg(r); return [r.status, rel(r.path), r.size, r.duration ? Math.round(r.duration) : "", r.detail, d ? d.sev : "", d ? clock2(d.first) : "", d ? d.n : ""].map(q).join(","); }).join("\n");
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([csv], { type: "text/csv" })), download: "media-check-view.csv" });
     a.click(); URL.revokeObjectURL(a.href);
   };
@@ -295,6 +301,7 @@ function route() {
   if (!ROUTES.includes(view)) view = "overview";
   $("#view").dataset.v = view;
   document.querySelectorAll(".tabs a").forEach(a => a.dataset.tab === view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  if (matchMedia("(max-width:900px)").matches) document.querySelector(".tabs a[aria-current]")?.scrollIntoView({inline: "center", block: "nearest"});
   $("#crumb").textContent = view[0].toUpperCase() + view.slice(1);
   closeDrawer(); $("#view").innerHTML = '<div class="card"><div class="skel w1"></div><div class="skel w2"></div><div class="skel w3"></div><div class="skel w2"></div></div>';
   if (view === "overview" && last) { (attn ? Promise.resolve() : api("/api/problems").then(a => attn = a)).then(() => drawOverview(last)); }
@@ -668,7 +675,17 @@ function liveChart(el, h, key, max0) {
     tl.setAttribute("x1", xs[i]); tl.setAttribute("x2", xs[i]); tt.textContent = `${fmt(vals[i])} · ${tm(h[i].t)}`; tt.setAttribute("x", xs[i] > w * .6 ? xs[i] - 6 : xs[i] + 6); tt.setAttribute("text-anchor", xs[i] > w * .6 ? "end" : "start"); tip.classList.add("on"); };
   const hit = $(".hit", svg); hit.addEventListener("pointermove", at); hit.addEventListener("pointerdown", at); hit.addEventListener("pointerleave", () => tip.classList.remove("on"));
 }
+let OV = null;
+// The Read speed tile: the live network rate while anything is being read (full, targeted or scheduled scan), else idle.
+function paintRead() {
+  const big = $("#rdBig"), sub = $("#rdSub"), o = OV;
+  if (!big || !o) return;
+  const live = sys?.now?.net || 0, busy = live > 1e6 || o.running.length > 0 || o.targeted_running;
+  big.textContent = live > 1e6 ? mbps(live) : busy ? "starting…" : "idle";
+  sub.textContent = o.eta_s && o.running.length ? "ETA " + dur(o.eta_s) : busy ? (o.targeted_running && !o.running.length ? "folder scan" : "reading now") : "—";
+}
 function paintSys() {
+  paintRead();
   const card = $("#sysCard"), line = $("#sysLine"), n = sys?.now;
   if (!n) { if (card) card.innerHTML = '<h2>System</h2><p class="note">Collecting the first readings…</p>'; if (line) line.textContent = ""; return; }
   const per = Object.entries(n.drives).filter(([, v]) => v > 1e5).sort((a, b) => b[1] - a[1]).map(([d, v]) => `${d.toUpperCase()}: ${mbps(v)}`).join(" · ");
@@ -715,7 +732,7 @@ async function drawStorage() {
   stKey = key;
   const pct = (u, t) => t ? Math.round(u / t * 100) : 0;
   const drive = d => d.ok ? `<tr><td class="mono"><b>${esc(d.drive.toUpperCase())}:</b></td><td class="barc">${ubar(d.used, d.total)}</td><td class="num">${bytes(d.used)} <small>${pct(d.used, d.total)}%</small></td>
-      <td class="num ${d.low ? "neg" : ""}">${bytes(d.free)}${d.low ? ' <span class="badge warn" title="Below the free space a replacement needs">Low</span>' : ""}</td><td class="num">${bytes(d.total)}</td><td class="num hide-s">${bytes(d.video_bytes)}</td></tr>`
+      <td class="num ${d.low ? "neg" : ""}">${bytes(d.free)}${d.low ? ' <span class="badge warn" title="Below the free space a replacement needs">Low</span>' : ""}</td><td class="num hide-s">${bytes(d.total)}</td><td class="num hide-s">${bytes(d.video_bytes)}</td></tr>`
     : `<tr><td class="mono"><b>${esc(d.drive.toUpperCase())}:</b></td><td colspan="5" class="neg">Couldn't read this drive just now</td></tr>`;
   v.innerHTML = `<div id="stPage"><div class="grid kpis k4">
       <div class="card kpi"><span>Total</span><b>${bytes(s.total)}</b><small>${s.drives.filter(d => d.ok).length} drives</small></div>
@@ -723,7 +740,7 @@ async function drawStorage() {
       <div class="card kpi ${s.free < s.total * 0.02 ? "bad" : ""}"><span>Free</span><b>${bytes(s.free)}</b><small>${pct(s.free, s.total)}% of the total</small></div>
       <div class="card kpi"><span>Video</span><b>${bytes(s.video_bytes)}</b><small>the scanner knows about</small></div></div>
     <div class="card"><h2>Drives</h2>${ubar(s.used, s.total)}
-      <table class="stor"><thead><tr><th>Drive</th><th></th><th class="num">Used</th><th class="num">Free</th><th class="num">Total</th><th class="num hide-s">Video</th></tr></thead><tbody>${s.drives.map(drive).join("")}</tbody></table>
+      <table class="stor"><thead><tr><th>Drive</th><th></th><th class="num">Used</th><th class="num">Free</th><th class="num hide-s">Total</th><th class="num hide-s">Video</th></tr></thead><tbody>${s.drives.map(drive).join("")}</tbody></table>
       <p class="note mt12">Read straight from the drives, refreshed every 30 seconds. "Video" is the video the scanner knows about on that drive. A drive is flagged Low under ${Math.round(s.min_free / 1e9)} GB free (what a replacement needs) or under 2%.</p></div></div>`;
 }
 setInterval(() => { if (view === "storage" && !document.hidden) drawStorage().catch(() => {}); }, 30000);
@@ -809,7 +826,7 @@ async function drawTitle(path) {
     : queued ? `<div class="card scanbox"><div class="row2"><span><i class="dot info"></i> <b>Queued</b> <span class="note">waiting for the current scan to finish</span></span><span class="note">${qpos + 1} of ${sc.queue.length} in the queue</span></div></div>`
     : titleBusy ? `<div class="card scanbox"><div class="row2"><span><i class="dot run"></i> <b>Starting</b> <span class="note">the scan is about to begin</span></span></div></div>` : "";
   const cell = f => reading.has(f.path) ? `<span class="badge info live">Reading ${Math.round(reading.get(f.path) * 100)}%</span>`
-    : (trun || queued) && f.status === "PENDING" ? '<span class="badge mute">Queued</span>' : status(f.status);
+    : (trun || queued) && f.status === "PENDING" ? '<span class="badge mute">Queued</span>' : status(f.status) + sevBadge(f);
   const tot = { ok: 0, pending: 0, bad: 0 };
   files.forEach(f => f.status === "OK" ? tot.ok++ : f.status === "PENDING" ? tot.pending++ : tot.bad++);
   const seasons = new Map();

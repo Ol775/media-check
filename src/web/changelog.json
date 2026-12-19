@@ -1,5 +1,16 @@
 [
  {
+  "v": "1.1.2",
+  "date": "2026-12-19",
+  "title": "How damaged is it, plus fixes",
+  "items": [
+   "Damaged files now say how damaged: how far in they play clean, how many errors there were, and a Minor / Partial / Severe label (Problems page, file drawer, title page, report CSV and Seerr comments). Files already marked damaged show it once they're read again",
+   "Re-reading a file clears its old damage measure; a file moved between drives keeps its result",
+   "Overview: the Read speed tile shows the live rate for any running scan (folder and drive scans too), not just the full scan",
+   "Phone layout: the bottom bar scrolls with room for every label and centres the open page, nothing hides behind it, the Storage table fits, and the header buttons are labelled"
+  ]
+ },
+ {
   "v": "1.1.1",
   "date": "2026-12-19",
   "title": "Maintenance",

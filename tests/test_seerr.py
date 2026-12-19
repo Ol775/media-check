@@ -14,7 +14,7 @@ mc.sapi = fake
 open(mc.SEERR_ENV, "w").write("SEERR_URL=http://x\nSEERR_KEY=k\n")
 mc.read_check = lambda p: ("OK", "", 3000.0)
 c = mc.db(); now = time.time()
-def add(p, st, d=""): c.execute("INSERT OR REPLACE INTO files VALUES(?,?,?,?,?,?,?,NULL)", (p, 5_000_000, 1, now, now, st, d)); c.commit()
+def add(p, st, d=""): c.execute("INSERT OR REPLACE INTO files(path,size,mtime,first_seen,checked,status,detail,duration) VALUES(?,?,?,?,?,?,?,NULL)", (p, 5_000_000, 1, now, now, st, d)); c.commit()
 M = "/mnt/h/Plex/Movies/300 (2007) {tmdb-1271}/300.mkv"; T = "/mnt/d/Plex/TV/Masters (2024) {tvdb-370853}/Season 01/Masters - S01E02 - x.mkv"
 add(M, "ERROR", "0x00 invalid"); add(T, "OK")
 # 1. first run: baseline only, nothing posted even when live

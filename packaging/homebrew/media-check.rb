@@ -1,7 +1,7 @@
 class MediaCheck < Formula
   desc "Finds broken video files in a media library and replaces them via Sonarr/Radarr"
   homepage "https://github.com/Ol775/media-check"
-  url "https://github.com/Ol775/media-check/archive/refs/tags/v1.1.1.tar.gz"
+  url "https://github.com/Ol775/media-check/archive/refs/tags/v1.1.2.tar.gz"
   sha256 "RELEASE_SHA256"
   head "https://github.com/Ol775/media-check.git", branch: "main"
 

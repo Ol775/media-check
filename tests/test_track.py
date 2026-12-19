@@ -38,7 +38,7 @@ assert row()[0] == "imported" and row()[3] == NEW and "4.2 GB WEBDL-1080p" in ro
 req = json.load(open(os.path.join(mc.REQ, os.listdir(mc.REQ)[0]))); assert req["path"] == NEW and ["systemctl", "start", "--no-block", "media-requests.service"] in started
 n = len(os.listdir(mc.REQ)); mc.replace_track(c, cfg); assert len(os.listdir(mc.REQ)) == n, "the scan is asked once, not every pass"
 # 6. the scan reads it cleanly: verified, and the Seerr issue hears about it
-c.execute("INSERT INTO files VALUES(?,?,?,?,?,?,?,NULL)", (NEW, 4_200_000_000, 1, t0, t0, "OK", "")); c.commit(); seerr.clear()
+c.execute("INSERT INTO files(path,size,mtime,first_seen,checked,status,detail,duration) VALUES(?,?,?,?,?,?,?,NULL)", (NEW, 4_200_000_000, 1, t0, t0, "OK", "")); c.commit(); seerr.clear()
 mc.replace_track(c, cfg); assert row()[0] == "verified", row()
 assert [x[1] for x in seerr] == ["/issue/42/comment", "/issue/42/resolved"] and "in good shape" in seerr[0][2]["message"] and "resolved" in seerr[0][2]["message"] and "/mnt/" not in seerr[0][2]["message"] and ".mkv" not in seerr[0][2]["message"], seerr
 mc.replace_track(c, cfg); assert len(seerr) == 2, "finished rows are left alone"
