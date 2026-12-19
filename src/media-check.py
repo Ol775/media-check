@@ -9,7 +9,7 @@ import argparse, contextlib, csv, fcntl, glob, hashlib, io, itertools, json, os,
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 CONF = os.environ.get("MC_CONF", "/opt/media-check")             # where the .env files live (a VM: /opt/media-check; Docker: /config)
 DB = os.environ.get("MC_DB") or os.path.join(os.environ.get("MC_STATE", "/var/lib/media-check"), "state.db")
 STATE = os.path.dirname(DB)

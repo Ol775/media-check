@@ -2,6 +2,10 @@
 
 What changed in each version, newest first. The Updates page shows the same list (from `src/web/changelog.json`).
 
+## 1.1.1: Maintenance (2026-12-19)
+
+- Updated the build tooling (GitHub Actions) used to publish the Docker image and run tests; no change to how Media check behaves
+
 ## 1.1.0: Docker, Portainer and Homebrew (2026-12-18)
 
 - Runs without systemd: the dashboard starts the scans and runs the timers itself (Docker, Portainer, Homebrew, macOS); a systemd VM works exactly as before
